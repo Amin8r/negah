@@ -1,38 +1,58 @@
 .negah-popup {
     border: 1px solid rgba(255, 255, 255, 0.14);
-    padding: 14px 16px;
-    box-shadow: 0 10px 28px rgba(0, 0, 0, 0.42);
-    spacing: 10px;
+    padding: 16px 18px;
+    box-shadow: 0 12px 32px rgba(0, 0, 0, 0.38);
+    spacing: 12px;
+}
+
+.negah-header-row {
+    spacing: 8px;
+}
+
+.negah-weekday {
+    font-weight: 800;
+    text-align: right;
 }
 
 .negah-holiday-badge {
     border: 1px solid transparent;
-    padding: 4px 10px;
+    border-radius: 999px;
+    padding: 3px 10px;
     font-weight: 700;
     text-align: center;
 }
 
+.negah-hero-row {
+    spacing: 14px;
+}
+
 .negah-dates-box {
-    spacing: 8px;
+    spacing: 6px;
 }
 
-.negah-date-row {
-    padding: 7px 10px;
-    spacing: 2px;
-}
-
-.negah-calendar-tag {
-    font-weight: 600;
-    text-align: right;
+.negah-compact-row {
+    spacing: 10px;
 }
 
 .negah-date-num {
-    font-weight: 600;
-    text-align: left;
+    font-weight: 700;
+    text-align: right;
 }
 
-.negah-date-main {
+.negah-date-month {
+    font-weight: 500;
+    text-align: right;
+}
+
+.negah-big-day-box {
+    border: 1px solid transparent;
+    padding: 6px 14px;
+    min-width: 68px;
+}
+
+.negah-big-day {
     font-weight: 700;
+    text-align: center;
 }
 
 .negah-separator {
@@ -40,17 +60,11 @@
 }
 
 .negah-events-box {
-    spacing: 5px;
-}
-
-.negah-section-title {
-    font-weight: 700;
-    padding-bottom: 2px;
-    text-align: right;
+    spacing: 6px;
 }
 
 .negah-event-item {
-    line-height: 1.5;
+    line-height: 1.55;
     text-align: right;
 }
 
@@ -59,7 +73,7 @@
 }
 
 .negah-footer-hint {
-    padding: 5px 8px;
     font-weight: 600;
-    text-align: center;
+    text-align: right;
+    padding-top: 2px;
 }

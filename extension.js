@@ -12,9 +12,11 @@ import {
     appendDebugLog,
     colorToRgba,
     fetchEventsForDate,
+    formatEventText,
     formatRtl,
     getCalendarStrings,
     getDateKey,
+    isolateLtr,
     readCachedEvents,
     sanitizeFontFamily,
 } from './calendarData.js';
@@ -198,28 +200,25 @@ export default class NegahExtension extends Extension {
         const accentColor = this._settings.get_string('accent-color');
         const holidayColor = this._settings.get_string('holiday-color');
 
-        let bgHex = '#1c1c20';
-        let textColor = '#f2f2f2';
-        let mutedColor = '#9aa0a6';
-        let eventTextColor = '#e4e4e7';
-        let cardBg = 'rgba(255, 255, 255, 0.06)';
-        let borderColor = 'rgba(255, 255, 255, 0.14)';
+        let bgHex = '#1e1e22';
+        let textColor = '#f4f4f6';
+        let mutedColor = '#a1a6ae';
+        let eventTextColor = '#e4e4e8';
+        let borderColor = 'rgba(255, 255, 255, 0.13)';
         let sepColor = 'rgba(255, 255, 255, 0.10)';
 
         if (preset === 'light') {
-            bgHex = '#f7f7fa';
-            textColor = '#1e1e24';
-            mutedColor = '#5f6368';
-            eventTextColor = '#2c2c34';
-            cardBg = 'rgba(0, 0, 0, 0.05)';
-            borderColor = 'rgba(0, 0, 0, 0.14)';
-            sepColor = 'rgba(0, 0, 0, 0.10)';
+            bgHex = '#fffdf8';
+            textColor = '#22201d';
+            mutedColor = '#6e685f';
+            eventTextColor = '#33302b';
+            borderColor = 'rgba(60, 48, 30, 0.14)';
+            sepColor = 'rgba(60, 48, 30, 0.10)';
         } else if (preset === 'custom') {
             bgHex = this._settings.get_string('background-color');
             textColor = this._settings.get_string('text-color');
             mutedColor = colorToRgba(textColor, 0.65);
             eventTextColor = colorToRgba(textColor, 0.9);
-            cardBg = colorToRgba(textColor, 0.07);
             borderColor = colorToRgba(textColor, 0.16);
             sepColor = colorToRgba(textColor, 0.12);
         }
@@ -229,14 +228,14 @@ export default class NegahExtension extends Extension {
             textColor,
             mutedColor,
             eventTextColor,
-            cardBg,
             borderColor,
             sepColor,
             accentColor,
             accentBg: colorToRgba(accentColor, 0.12),
+            accentBorder: colorToRgba(accentColor, 0.25),
             holidayColor,
-            holidayBg: colorToRgba(holidayColor, 0.18),
-            holidayBorder: colorToRgba(holidayColor, 0.55),
+            holidayBg: colorToRgba(holidayColor, 0.16),
+            holidayBorder: colorToRgba(holidayColor, 0.48),
         };
     }
 
@@ -246,8 +245,10 @@ export default class NegahExtension extends Extension {
         return {
             fontFamily,
             base,
-            small: Math.max(8, Math.round(base * 0.84)),
-            event: Math.max(9, Math.round(base * 0.92)),
+            weekday: Math.max(16, Math.round(base * 1.4)),
+            bigDay: Math.max(40, Math.round(base * 3.7)),
+            small: Math.max(9, Math.round(base * 0.85)),
+            event: Math.max(10, Math.round(base * 0.94)),
         };
     }
 
@@ -507,44 +508,35 @@ export default class NegahExtension extends Extension {
         return label;
     }
 
-    _makeDateRow(title, primaryText, secondaryText, palette, typo, cardRadius, isLtr = false) {
+    _makeCompactDateRow(numText, monthText, palette, typo) {
         const row = new St.BoxLayout({
-            style_class: 'negah-date-row',
-            style: `background-color: ${palette.cardBg}; border-radius: ${cardRadius}px;`,
-            orientation: Clutter.Orientation.VERTICAL,
+            style_class: 'negah-compact-row',
             text_direction: Clutter.TextDirection.RTL,
             x_expand: true,
         });
 
-        const header = new St.BoxLayout({
+        const numWidth = Math.max(82, Math.round(typo.base * 6.8));
+        const numLabel = new St.Label({
+            text: isolateLtr(numText),
+            style_class: 'negah-date-num',
+            style:
+                `font-size: ${typo.base}px; ` +
+                `color: ${palette.textColor}; ` +
+                `min-width: ${numWidth}px; ` +
+                'text-align: right;',
             text_direction: Clutter.TextDirection.RTL,
-            x_expand: true,
         });
+        numLabel.clutter_text.line_alignment = Pango.Alignment.RIGHT;
 
-        const titleLabel = this._makeLabel(
-            title,
-            'negah-calendar-tag',
-            `font-size: ${typo.small}px; color: ${palette.mutedColor};`,
+        const monthLabel = this._makeLabel(
+            monthText,
+            'negah-date-month',
+            `font-size: ${typo.base}px; color: ${palette.mutedColor};`,
             true
         );
 
-        const numLabel = new St.Label({
-            text: secondaryText,
-            style_class: 'negah-date-num',
-            style: `font-size: ${typo.small}px; color: ${palette.accentColor}; text-align: left;`,
-            text_direction: Clutter.TextDirection.LTR,
-        });
-
-        header.add_child(titleLabel);
-        header.add_child(numLabel);
-
-        row.add_child(header);
-        row.add_child(this._makeLabel(
-            primaryText,
-            'negah-date-main',
-            `font-size: ${typo.base}px; color: ${palette.textColor};`,
-            !isLtr
-        ));
+        row.add_child(numLabel);
+        row.add_child(monthLabel);
         return row;
     }
 
@@ -553,7 +545,7 @@ export default class NegahExtension extends Extension {
 
         const palette = this._getThemePalette();
         const typo = this._getTypography();
-        const cardRadius = Math.max(0, this._settings.get_int('border-radius') - 5);
+        const cardRadius = Math.max(6, this._settings.get_int('border-radius') - 4);
 
         const showJalali = this._settings.get_boolean('show-jalali');
         const showQamari = this._settings.get_boolean('show-qamari');
@@ -567,6 +559,20 @@ export default class NegahExtension extends Extension {
         const dates = getCalendarStrings(date, qamariOffset, persianDigits);
         const isHoliday = showEvents && this._cache.status === 'ok' && this._cache.isHoliday;
 
+        // ── Header: Weekday (right) + Holiday pill (left) ──────────────────
+        const headerRow = new St.BoxLayout({
+            style_class: 'negah-header-row',
+            text_direction: Clutter.TextDirection.RTL,
+            x_expand: true,
+        });
+
+        headerRow.add_child(this._makeLabel(
+            dates.weekday,
+            'negah-weekday',
+            `font-size: ${typo.weekday}px; color: ${palette.textColor};`,
+            true
+        ));
+
         if (isHoliday && showHolidayBadge) {
             const badge = new St.Label({
                 text: formatRtl('تعطیل رسمی'),
@@ -575,43 +581,77 @@ export default class NegahExtension extends Extension {
                     `background-color: ${palette.holidayBg}; ` +
                     `border-color: ${palette.holidayBorder}; ` +
                     `color: ${palette.holidayColor}; ` +
-                    `font-size: ${typo.event}px; ` +
-                    `border-radius: ${Math.max(0, cardRadius - 1)}px; ` +
-                    'text-align: center;',
-                x_align: Clutter.ActorAlign.FILL,
-                x_expand: true,
+                    `font-size: ${typo.small}px;`,
+                y_align: Clutter.ActorAlign.CENTER,
                 text_direction: Clutter.TextDirection.RTL,
             });
-            badge.clutter_text.line_alignment = Pango.Alignment.CENTER;
-            this._popup.add_child(badge);
+            headerRow.add_child(badge);
         }
+        this._popup.add_child(headerRow);
 
+        // ── Hero Row: 3 compact calendar lines (right) + Big Shamsi day (left) ─
         const anyCalendar = showJalali || showQamari || showGregorian;
         if (anyCalendar) {
-            const datesBox = new St.BoxLayout({
+            const heroRow = new St.BoxLayout({
+                style_class: 'negah-hero-row',
+                text_direction: Clutter.TextDirection.RTL,
+                x_expand: true,
+            });
+
+            const datesCol = new St.BoxLayout({
                 style_class: 'negah-dates-box',
                 orientation: Clutter.Orientation.VERTICAL,
                 text_direction: Clutter.TextDirection.RTL,
+                y_align: Clutter.ActorAlign.CENTER,
                 x_expand: true,
             });
 
             if (showJalali) {
-                datesBox.add_child(this._makeDateRow(
-                    'خورشیدی', dates.jalaliFull, dates.jalaliNum, palette, typo, cardRadius, false
-                ));
-            }
-            if (showQamari) {
-                datesBox.add_child(this._makeDateRow(
-                    'قمری', dates.qamariFull, dates.qamariNum, palette, typo, cardRadius, false
-                ));
+                datesCol.add_child(
+                    this._makeCompactDateRow(dates.jalaliNum, dates.jalaliMonth, palette, typo)
+                );
             }
             if (showGregorian) {
-                datesBox.add_child(this._makeDateRow(
-                    'میلادی', dates.gregorianFull, dates.gregorianNum, palette, typo, cardRadius, true
-                ));
+                datesCol.add_child(
+                    this._makeCompactDateRow(dates.gregorianNum, dates.gregorianMonth, palette, typo)
+                );
+            }
+            if (showQamari) {
+                datesCol.add_child(
+                    this._makeCompactDateRow(dates.qamariNum, dates.qamariMonth, palette, typo)
+                );
             }
 
-            this._popup.add_child(datesBox);
+            heroRow.add_child(datesCol);
+
+            if (showJalali) {
+                const dayColor = isHoliday ? palette.holidayColor : palette.accentColor;
+                const dayBg = isHoliday ? palette.holidayBg : palette.accentBg;
+                const dayBorder = isHoliday ? palette.holidayBorder : palette.accentBorder;
+
+                const bigDayBox = new St.BoxLayout({
+                    style_class: 'negah-big-day-box',
+                    orientation: Clutter.Orientation.VERTICAL,
+                    y_align: Clutter.ActorAlign.CENTER,
+                    style:
+                        `background-color: ${dayBg}; ` +
+                        `border-color: ${dayBorder}; ` +
+                        `border-radius: ${cardRadius}px;`,
+                });
+
+                const bigDayLabel = new St.Label({
+                    text: dates.jalaliDay,
+                    style_class: 'negah-big-day',
+                    style: `font-size: ${typo.bigDay}px; color: ${dayColor}; text-align: center;`,
+                    x_align: Clutter.ActorAlign.CENTER,
+                });
+                bigDayLabel.clutter_text.line_alignment = Pango.Alignment.CENTER;
+                bigDayBox.add_child(bigDayLabel);
+
+                heroRow.add_child(bigDayBox);
+            }
+
+            this._popup.add_child(heroRow);
         }
 
         if (anyCalendar && showEvents) {
@@ -621,6 +661,7 @@ export default class NegahExtension extends Extension {
             }));
         }
 
+        // ── Occasions ──────────────────────────────────────────────────────
         if (showEvents) {
             const eventsBox = new St.BoxLayout({
                 style_class: 'negah-events-box',
@@ -628,13 +669,6 @@ export default class NegahExtension extends Extension {
                 text_direction: Clutter.TextDirection.RTL,
                 x_expand: true,
             });
-
-            eventsBox.add_child(this._makeLabel(
-                'مناسبت‌های امروز',
-                'negah-section-title',
-                `font-size: ${typo.small}px; color: ${palette.mutedColor};`,
-                true
-            ));
 
             if (this._cache.status === 'loading') {
                 eventsBox.add_child(this._makeLabel(
@@ -659,12 +693,10 @@ export default class NegahExtension extends Extension {
                 ));
             } else {
                 for (const ev of this._cache.events) {
-                    const desc = (ev.description || '').trim();
-                    const extra = showExtra ? (ev.additional_description || '').trim() : '';
-                    if (!desc)
+                    const text = formatEventText(ev, showExtra);
+                    if (!text)
                         continue;
 
-                    const text = extra ? `• ${desc} (${extra})` : `• ${desc}`;
                     const cls = ev.is_holiday
                         ? 'negah-event-item negah-event-holiday'
                         : 'negah-event-item';
@@ -682,29 +714,18 @@ export default class NegahExtension extends Extension {
             this._popup.add_child(eventsBox);
         }
 
-        if (!anyCalendar && !showEvents) {
-            this._popup.add_child(this._makeLabel(
-                'هیچ موردی در تنظیمات فعال نیست.',
-                'negah-muted',
-                `font-size: ${typo.event}px; color: ${palette.mutedColor};`,
-                true
-            ));
-        }
+        // ── Subtle Footer Link ─────────────────────────────────────────────
+        this._popup.add_child(new St.Widget({
+            style_class: 'negah-separator',
+            style: `background-color: ${palette.sepColor};`,
+        }));
 
-        const footer = new St.Label({
-            text: formatRtl('برای باز کردن پنجره تعاملی کلیک کنید ↗'),
-            style_class: 'negah-footer-hint',
-            style:
-                `font-size: ${Math.max(8, typo.small - 1)}px; ` +
-                `color: ${palette.accentColor}; ` +
-                `background-color: ${palette.accentBg}; ` +
-                `border-radius: ${Math.max(0, cardRadius - 2)}px; ` +
-                'text-align: center;',
-            x_align: Clutter.ActorAlign.FILL,
-            x_expand: true,
-            text_direction: Clutter.TextDirection.RTL,
-        });
-        footer.clutter_text.line_alignment = Pango.Alignment.CENTER;
+        const footer = this._makeLabel(
+            'پنجره تعاملی نگاه ↗',
+            'negah-footer-hint',
+            `font-size: ${typo.small}px; color: ${palette.accentColor};`,
+            true
+        );
         this._popup.add_child(footer);
     }
 }

@@ -3,8 +3,12 @@ import Gio from 'gi://Gio';
 import Soup from 'gi://Soup?version=3.0';
 
 export const RTL_MARK = '\u200F';
-const MAX_CACHE_ENTRIES = 120;
+export const LRI = '\u2066';
+export const PDI = '\u2069';
+export const CACHE_RANGE_DAYS = 10;
+
 const MAX_LOG_LINES = 200;
+const MS_PER_DAY = 24 * 60 * 60 * 1000;
 
 const encoder = new TextEncoder();
 const decoder = new TextDecoder('utf-8');
@@ -13,11 +17,36 @@ export function formatRtl(text) {
     return text ? `${RTL_MARK}${text}` : '';
 }
 
+export function isolateLtr(text) {
+    return text ? `${LRI}${text}${PDI}` : '';
+}
+
 export function getDateKey(date) {
     const y = date.getFullYear();
     const m = String(date.getMonth() + 1).padStart(2, '0');
     const d = String(date.getDate()).padStart(2, '0');
     return `${y}-${m}-${d}`;
+}
+
+function parseDateKeyLocal(dateKey) {
+    const match = /^(\d{4})-(\d{2})-(\d{2})$/.exec(dateKey || '');
+    if (!match)
+        return null;
+    return new Date(Number(match[1]), Number(match[2]) - 1, Number(match[3]));
+}
+
+export function isWithinCacheWindow(dateKey, referenceDate = new Date()) {
+    const target = parseDateKeyLocal(dateKey);
+    if (!target)
+        return false;
+
+    const today = new Date(
+        referenceDate.getFullYear(),
+        referenceDate.getMonth(),
+        referenceDate.getDate()
+    );
+    const diffDays = Math.round((target.getTime() - today.getTime()) / MS_PER_DAY);
+    return Math.abs(diffDays) <= CACHE_RANGE_DAYS;
 }
 
 export function sanitizeFontFamily(family) {
@@ -109,6 +138,17 @@ export function clearDebugLog() {
     }
 }
 
+function pruneCacheMap(map, referenceDate = new Date()) {
+    let changed = false;
+    for (const key of Object.keys(map)) {
+        if (!isWithinCacheWindow(key, referenceDate)) {
+            delete map[key];
+            changed = true;
+        }
+    }
+    return changed;
+}
+
 function loadCacheMap() {
     try {
         const cachePath = getCacheFilePath();
@@ -127,12 +167,7 @@ function loadCacheMap() {
 
 function saveCacheMap(map) {
     try {
-        const keys = Object.keys(map).sort();
-        if (keys.length > MAX_CACHE_ENTRIES) {
-            const excess = keys.slice(0, keys.length - MAX_CACHE_ENTRIES);
-            for (const k of excess)
-                delete map[k];
-        }
+        pruneCacheMap(map);
         const json = JSON.stringify(map, null, 2);
         GLib.file_set_contents(getCacheFilePath(), encoder.encode(json));
     } catch (err) {
@@ -141,10 +176,17 @@ function saveCacheMap(map) {
 }
 
 export function readCachedEvents(dateKey) {
+    if (!isWithinCacheWindow(dateKey))
+        return null;
+
     const map = loadCacheMap();
+    if (pruneCacheMap(map))
+        saveCacheMap(map);
+
     const entry = map[dateKey];
     if (!entry || !Array.isArray(entry.events))
         return null;
+
     return {
         isHoliday: Boolean(entry.isHoliday),
         events: entry.events,
@@ -154,12 +196,35 @@ export function readCachedEvents(dateKey) {
 
 export function writeCachedEvents(dateKey, isHoliday, events) {
     const map = loadCacheMap();
-    map[dateKey] = {
-        isHoliday: Boolean(isHoliday),
-        events: Array.isArray(events) ? events : [],
-        fetchedAt: new Date().toISOString(),
-    };
+    pruneCacheMap(map);
+
+    if (isWithinCacheWindow(dateKey)) {
+        map[dateKey] = {
+            isHoliday: Boolean(isHoliday),
+            events: Array.isArray(events) ? events : [],
+            fetchedAt: new Date().toISOString(),
+        };
+    }
+
     saveCacheMap(map);
+}
+
+function extractParts(date, locales, options) {
+    for (const locale of locales) {
+        try {
+            const parts = new Intl.DateTimeFormat(locale, options).formatToParts(date);
+            const result = {};
+            for (const part of parts) {
+                if (part.type !== 'literal' && !result[part.type])
+                    result[part.type] = part.value;
+            }
+            if (Object.keys(result).length > 0)
+                return result;
+        } catch {
+            // Try next fallback locale
+        }
+    }
+    return {};
 }
 
 function safeFormat(date, locales, options, fallback = '') {
@@ -176,18 +241,27 @@ function safeFormat(date, locales, options, fallback = '') {
 export function getCalendarStrings(date, qamariOffset = 0, persianDigits = true) {
     const numSuffix = persianDigits ? '' : '-nu-latn';
 
-    const jalaliLocales = [`fa-IR-u-ca-persian${numSuffix}`];
-    const jalaliFull = safeFormat(
+    const weekday = safeFormat(
         date,
-        jalaliLocales,
-        {weekday: 'long', day: 'numeric', month: 'long', year: 'numeric'}
-    );
-    const jalaliNum = safeFormat(
-        date,
-        jalaliLocales,
-        {year: 'numeric', month: '2-digit', day: '2-digit'}
+        ['fa-IR-u-ca-persian', 'fa-IR'],
+        {weekday: 'long'}
     );
 
+    // Solar Hijri (Jalali)
+    const jalaliLocales = [`fa-IR-u-ca-persian${numSuffix}`];
+    const jParts = extractParts(date, jalaliLocales, {
+        year: 'numeric',
+        month: '2-digit',
+        day: '2-digit',
+    });
+    const jalaliDay = safeFormat(date, jalaliLocales, {day: 'numeric'});
+    const jalaliMonth = safeFormat(date, ['fa-IR-u-ca-persian'], {month: 'long'});
+    const jalaliNum = jParts.year && jParts.month && jParts.day
+        ? `${jParts.year}/${jParts.month}/${jParts.day}`
+        : safeFormat(date, jalaliLocales, {year: 'numeric', month: '2-digit', day: '2-digit'});
+    const jalaliFull = `${weekday} ${jalaliDay} ${jalaliMonth} ${jParts.year || ''}`.trim();
+
+    // Lunar Hijri (Qamari)
     const qamariDate = new Date(date.getTime());
     if (qamariOffset !== 0)
         qamariDate.setDate(qamariDate.getDate() + qamariOffset);
@@ -197,32 +271,68 @@ export function getCalendarStrings(date, qamariOffset = 0, persianDigits = true)
         `fa-IR-u-ca-islamic-civil${numSuffix}`,
         `fa-IR-u-ca-islamic${numSuffix}`,
     ];
-    const qamariFull = safeFormat(
+    const qParts = extractParts(qamariDate, qamariLocales, {
+        year: 'numeric',
+        month: '2-digit',
+        day: '2-digit',
+    });
+    const qamariDay = safeFormat(qamariDate, qamariLocales, {day: 'numeric'});
+    const qamariMonth = safeFormat(
         qamariDate,
-        qamariLocales,
-        {day: 'numeric', month: 'long', year: 'numeric'}
+        ['fa-IR-u-ca-islamic-umalqura', 'fa-IR-u-ca-islamic-civil', 'fa-IR-u-ca-islamic'],
+        {month: 'long'}
     );
-    const qamariNum = safeFormat(
-        qamariDate,
-        qamariLocales,
-        {year: 'numeric', month: '2-digit', day: '2-digit'}
-    );
+    const qamariNum = qParts.year && qParts.month && qParts.day
+        ? `${qParts.year}/${qParts.month}/${qParts.day}`
+        : safeFormat(qamariDate, qamariLocales, {year: 'numeric', month: '2-digit', day: '2-digit'});
+    const qamariFull = `${qamariDay} ${qamariMonth} ${qParts.year || ''}`.trim();
 
+    // Gregorian
+    const gregNumLocales = persianDigits
+        ? ['fa-IR-u-ca-gregory']
+        : ['en-US'];
+    const gParts = extractParts(date, gregNumLocales, {
+        year: 'numeric',
+        month: '2-digit',
+        day: '2-digit',
+    });
+    const gregorianMonthFa = safeFormat(date, ['fa-IR-u-ca-gregory'], {month: 'long'});
+    const gregorianMonthEn = safeFormat(date, ['en-US'], {month: 'long'});
+    const gregorianNum = gParts.year && gParts.month && gParts.day
+        ? `${gParts.year}/${gParts.month}/${gParts.day}`
+        : getDateKey(date).replace(/-/g, '/');
     const gregorianFull = safeFormat(
         date,
         ['en-US'],
         {weekday: 'long', day: 'numeric', month: 'long', year: 'numeric'}
     );
-    const gregorianNum = getDateKey(date);
 
     return {
-        jalaliFull,
+        weekday,
+        jalaliDay,
+        jalaliMonth,
         jalaliNum,
-        qamariFull,
+        jalaliFull,
+        qamariDay,
+        qamariMonth,
         qamariNum,
-        gregorianFull,
+        qamariFull,
+        gregorianMonth: persianDigits ? gregorianMonthFa : gregorianMonthEn,
+        gregorianMonthFa,
+        gregorianMonthEn,
         gregorianNum,
+        gregorianFull,
     };
+}
+
+export function formatEventText(ev, showExtra = true) {
+    const desc = (ev.description || '').trim();
+    if (!desc)
+        return '';
+    const extra = showExtra ? (ev.additional_description || '').trim() : '';
+    if (!extra)
+        return `• ${desc}`;
+    return `• ${desc} (${isolateLtr(extra)})`;
 }
 
 export function fetchEventsForDate(session, date, cancellable, onDone) {
@@ -271,6 +381,7 @@ export function fetchEventsForDate(session, date, cancellable, onDone) {
                     cancelled: false,
                     isHoliday,
                     events,
+                    cachedToDisk: isWithinCacheWindow(dateKey),
                     fetchedAt: new Date().toISOString(),
                 });
             } catch (err) {
