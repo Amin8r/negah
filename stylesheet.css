@@ -1,0 +1,65 @@
+.negah-popup {
+    border: 1px solid rgba(255, 255, 255, 0.14);
+    padding: 14px 16px;
+    box-shadow: 0 10px 28px rgba(0, 0, 0, 0.42);
+    spacing: 10px;
+}
+
+.negah-holiday-badge {
+    border: 1px solid transparent;
+    padding: 4px 10px;
+    font-weight: 700;
+    text-align: center;
+}
+
+.negah-dates-box {
+    spacing: 8px;
+}
+
+.negah-date-row {
+    padding: 7px 10px;
+    spacing: 2px;
+}
+
+.negah-calendar-tag {
+    font-weight: 600;
+    text-align: right;
+}
+
+.negah-date-num {
+    font-weight: 600;
+    text-align: left;
+}
+
+.negah-date-main {
+    font-weight: 700;
+}
+
+.negah-separator {
+    height: 1px;
+}
+
+.negah-events-box {
+    spacing: 5px;
+}
+
+.negah-section-title {
+    font-weight: 700;
+    padding-bottom: 2px;
+    text-align: right;
+}
+
+.negah-event-item {
+    line-height: 1.5;
+    text-align: right;
+}
+
+.negah-event-holiday {
+    font-weight: 700;
+}
+
+.negah-footer-hint {
+    padding: 5px 8px;
+    font-weight: 600;
+    text-align: center;
+}

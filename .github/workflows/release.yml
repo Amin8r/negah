@@ -1,0 +1,38 @@
+name: Release Extension Bundle
+
+on:
+  push:
+    tags:
+      - 'v*'
+
+permissions:
+  contents: write
+
+jobs:
+  build-and-release:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Install schema compiler
+        run: sudo apt-get update && sudo apt-get install -y libglib2.0-bin zip
+
+      - name: Compile schema and build extension zip
+        run: |
+          glib-compile-schemas schemas/
+          zip -r negah@linux.shell-extension.zip \
+            metadata.json \
+            extension.js \
+            prefs.js \
+            window.js \
+            calendarData.js \
+            stylesheet.css \
+            schemas/org.gnome.shell.extensions.negah.gschema.xml \
+            schemas/gschemas.compiled
+
+      - name: Create GitHub Release
+        uses: softprops/action-gh-release@v2
+        with:
+          files: negah@linux.shell-extension.zip
+          generate_release_notes: true

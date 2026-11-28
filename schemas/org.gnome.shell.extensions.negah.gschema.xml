@@ -1,0 +1,106 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<schemalist>
+  <schema id="org.gnome.shell.extensions.negah" path="/org/gnome/shell/extensions/negah/">
+    <!-- Typography -->
+    <key name="font-family" type="s">
+      <default>'Vazirmatn'</default>
+      <summary>Font family</summary>
+    </key>
+    <key name="font-size" type="i">
+      <default>13</default>
+      <range min="9" max="24"/>
+      <summary>Base font size in pixels</summary>
+    </key>
+
+    <!-- Colors & Theme -->
+    <key name="theme-preset" type="s">
+      <default>'dark'</default>
+      <choices>
+        <choice value="dark"/>
+        <choice value="light"/>
+        <choice value="custom"/>
+      </choices>
+      <summary>Color theme preset</summary>
+    </key>
+    <key name="accent-color" type="s">
+      <default>'#8ab4f8'</default>
+      <summary>Accent color for numeric dates</summary>
+    </key>
+    <key name="holiday-color" type="s">
+      <default>'#ff8a80'</default>
+      <summary>Color for official holidays</summary>
+    </key>
+    <key name="background-color" type="s">
+      <default>'#1c1c20'</default>
+      <summary>Custom popup background color</summary>
+    </key>
+    <key name="text-color" type="s">
+      <default>'#f2f2f2'</default>
+      <summary>Custom popup text color</summary>
+    </key>
+    <key name="background-opacity" type="i">
+      <default>96</default>
+      <range min="40" max="100"/>
+      <summary>Popup background opacity percentage</summary>
+    </key>
+
+    <!-- Layout -->
+    <key name="popup-width" type="i">
+      <default>320</default>
+      <range min="240" max="520"/>
+      <summary>Popup width in pixels</summary>
+    </key>
+    <key name="border-radius" type="i">
+      <default>14</default>
+      <range min="0" max="28"/>
+      <summary>Popup corner radius in pixels</summary>
+    </key>
+
+    <!-- Calendars -->
+    <key name="show-jalali" type="b">
+      <default>true</default>
+      <summary>Show Solar Hijri (Jalali) date</summary>
+    </key>
+    <key name="show-qamari" type="b">
+      <default>true</default>
+      <summary>Show Lunar Hijri (Qamari) date</summary>
+    </key>
+    <key name="show-gregorian" type="b">
+      <default>true</default>
+      <summary>Show Gregorian date</summary>
+    </key>
+    <key name="qamari-offset" type="i">
+      <default>0</default>
+      <range min="-2" max="2"/>
+      <summary>Lunar Hijri day offset</summary>
+    </key>
+    <key name="persian-digits" type="b">
+      <default>true</default>
+      <summary>Use Persian numerals for Jalali and Qamari dates</summary>
+    </key>
+
+    <!-- Occasions & Behavior -->
+    <key name="show-events" type="b">
+      <default>true</default>
+      <summary>Show daily occasions from holidayapi.ir</summary>
+    </key>
+    <key name="show-holiday-badge" type="b">
+      <default>true</default>
+      <summary>Show official holiday banner</summary>
+    </key>
+    <key name="show-additional-description" type="b">
+      <default>true</default>
+      <summary>Show extra event notes in parentheses</summary>
+    </key>
+    <key name="hover-delay" type="i">
+      <default>160</default>
+      <range min="0" max="1000"/>
+      <summary>Hover delay before showing popup (ms)</summary>
+    </key>
+    <key name="animation-duration" type="i">
+      <default>140</default>
+      <range min="0" max="400"/>
+      <summary>Fade animation duration (ms)</summary>
+    </key>
+  </schema>
+</schemalist>
