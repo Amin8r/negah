@@ -4,6 +4,11 @@
   "description": "Hover over the top bar date to show Solar Hijri, Lunar Hijri, and Gregorian dates along with Iranian occasions and holidays.",
   "url": "https://github.com/Amin8r/negah",
   "settings-schema": "org.gnome.shell.extensions.negah",
-  "shell-version": ["48", "49", "50", "51"],
-  "version": 2
+  "shell-version": [
+    "48",
+    "49",
+    "50",
+    "51"
+  ],
+  "version": 3
 }

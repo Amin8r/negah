@@ -219,14 +219,14 @@ export default class NegahPreferences extends ExtensionPreferences {
             settings,
             'accent-color',
             'Accent Color',
-            'Used for numeric dates and subtle highlights'
+            'Used for the big day highlight and accent elements'
         );
         addColorRow(
             colorsGroup,
             settings,
             'holiday-color',
             'Holiday Color',
-            'Used for the official holiday banner and holiday events'
+            'Used for the official holiday badge and holiday events'
         );
 
         const bgColorRow = addColorRow(
@@ -329,7 +329,7 @@ export default class NegahPreferences extends ExtensionPreferences {
             settings,
             'persian-digits',
             'Use Persian Numerals',
-            'Display ۰–۹ instead of 0–9 for Solar and Lunar Hijri dates'
+            'Display ۰–۹ instead of 0–9 for dates and events'
         );
 
         const eventsGroup = new Adw.PreferencesGroup({title: 'Occasions & Holidays'});
@@ -354,22 +354,46 @@ export default class NegahPreferences extends ExtensionPreferences {
             settings,
             'show-additional-description',
             'Show Additional Notes',
-            'Include extra occasion details in parentheses when available'
+            'Include normalized event dates in parentheses when available'
         );
 
         const interactionGroup = new Adw.PreferencesGroup({title: 'Interaction'});
         behaviorPage.add(interactionGroup);
 
-        addSpinRow(
-            interactionGroup,
-            settings,
-            'hover-delay',
-            'Hover Delay (ms)',
-            'Wait time before opening the popup when hovering over the clock',
-            0,
-            1000,
-            20
-        );
+        const hoverAdjustment = new Gtk.Adjustment({
+            lower: 0,
+            upper: 10,
+            step_increment: 0.1,
+            page_increment: 0.5,
+            value: settings.get_int('hover-delay') / 1000,
+        });
+
+        const hoverRow = new Adw.SpinRow({
+            title: 'Hover Tolerance (seconds)',
+            subtitle: 'Time the pointer must rest on the clock before the popup appears',
+            adjustment: hoverAdjustment,
+            digits: 1,
+            numeric: true,
+        });
+
+        let syncingHover = false;
+
+        hoverRow.connect('notify::value', () => {
+            if (syncingHover)
+                return;
+            const ms = Math.round(hoverRow.get_value() * 1000);
+            if (ms !== settings.get_int('hover-delay'))
+                settings.set_int('hover-delay', ms);
+        });
+
+        settings.connect('changed::hover-delay', () => {
+            syncingHover = true;
+            hoverRow.set_value(settings.get_int('hover-delay') / 1000);
+            syncingHover = false;
+        });
+
+        interactionGroup.add(hoverRow);
+
         addSpinRow(
             interactionGroup,
             settings,

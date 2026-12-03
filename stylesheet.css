@@ -46,8 +46,7 @@
 
 .negah-big-day-box {
     border: 1px solid transparent;
-    padding: 6px 14px;
-    min-width: 68px;
+    min-width: 72px;
 }
 
 .negah-big-day {
@@ -70,10 +69,4 @@
 
 .negah-event-holiday {
     font-weight: 700;
-}
-
-.negah-footer-hint {
-    font-weight: 600;
-    text-align: right;
-    padding-top: 2px;
 }

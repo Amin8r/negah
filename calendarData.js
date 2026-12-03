@@ -13,12 +13,119 @@ const MS_PER_DAY = 24 * 60 * 60 * 1000;
 const encoder = new TextEncoder();
 const decoder = new TextDecoder('utf-8');
 
+const JALALI_MONTHS = {
+    'فروردین': 1,
+    'اردیبهشت': 2,
+    'خرداد': 3,
+    'تیر': 4,
+    'مرداد': 5,
+    'امرداد': 5,
+    'شهریور': 6,
+    'مهر': 7,
+    'ابان': 8,
+    'اذر': 9,
+    'دی': 10,
+    'بهمن': 11,
+    'اسفند': 12,
+};
+
+const QAMARI_MONTHS = {
+    'محرم': 1,
+    'صفر': 2,
+    'ربیع الاول': 3,
+    'ربیع اول': 3,
+    'ربیع الثانی': 4,
+    'ربیع ثانی': 4,
+    'ربیع الاخر': 4,
+    'ربیع اخر': 4,
+    'جمادی الاول': 5,
+    'جمادی اول': 5,
+    'جمادی الاولی': 5,
+    'جمادی اولی': 5,
+    'جمادی الثانی': 6,
+    'جمادی ثانی': 6,
+    'جمادی الثانیه': 6,
+    'جمادی ثانیه': 6,
+    'جمادی الاخر': 6,
+    'جمادی الاخره': 6,
+    'رجب': 7,
+    'شعبان': 8,
+    'رمضان': 9,
+    'شوال': 10,
+    'ذیقعده': 11,
+    'ذی قعده': 11,
+    'ذی القعده': 11,
+    'ذوالقعده': 11,
+    'ذیحجه': 12,
+    'ذی حجه': 12,
+    'ذی الحجه': 12,
+    'ذوالحجه': 12,
+};
+
+const GREGORIAN_MONTHS = {
+    'january': 1,
+    'jan': 1,
+    'ژانویه': 1,
+    'february': 2,
+    'feb': 2,
+    'فوریه': 2,
+    'march': 3,
+    'mar': 3,
+    'مارس': 3,
+    'april': 4,
+    'apr': 4,
+    'اوریل': 4,
+    'may': 5,
+    'مه': 5,
+    'می': 5,
+    'june': 6,
+    'jun': 6,
+    'ژوئن': 6,
+    'july': 7,
+    'jul': 7,
+    'ژوئیه': 7,
+    'جولای': 7,
+    'august': 8,
+    'aug': 8,
+    'اوت': 8,
+    'اگوست': 8,
+    'september': 9,
+    'sep': 9,
+    'sept': 9,
+    'سپتامبر': 9,
+    'october': 10,
+    'oct': 10,
+    'اکتبر': 10,
+    'november': 11,
+    'nov': 11,
+    'نوامبر': 11,
+    'december': 12,
+    'dec': 12,
+    'دسامبر': 12,
+};
+
 export function formatRtl(text) {
     return text ? `${RTL_MARK}${text}` : '';
 }
 
 export function isolateLtr(text) {
     return text ? `${LRI}${text}${PDI}` : '';
+}
+
+export function toAsciiDigits(str) {
+    return String(str || '')
+        .replace(/[۰-۹]/g, d => String(d.charCodeAt(0) - 0x06F0))
+        .replace(/[٠-٩]/g, d => String(d.charCodeAt(0) - 0x0660));
+}
+
+export function toPersianDigits(str) {
+    return String(str || '')
+        .replace(/[0-9]/g, d => String.fromCharCode(0x06F0 + Number(d)))
+        .replace(/[٠-٩]/g, d => String.fromCharCode(0x06F0 + (d.charCodeAt(0) - 0x0660)));
+}
+
+export function localizeDigits(str, persianDigits = true) {
+    return persianDigits ? toPersianDigits(str) : toAsciiDigits(str);
 }
 
 export function getDateKey(date) {
@@ -238,6 +345,125 @@ function safeFormat(date, locales, options, fallback = '') {
     return fallback;
 }
 
+function getCalendarYearsAscii(date, qamariOffset = 0) {
+    const jYear = extractParts(date, ['fa-IR-u-ca-persian-nu-latn'], {year: 'numeric'}).year;
+
+    const qamariDate = new Date(date.getTime());
+    if (qamariOffset !== 0)
+        qamariDate.setDate(qamariDate.getDate() + qamariOffset);
+
+    const qYear = extractParts(
+        qamariDate,
+        [
+            'fa-IR-u-ca-islamic-umalqura-nu-latn',
+            'fa-IR-u-ca-islamic-civil-nu-latn',
+            'fa-IR-u-ca-islamic-nu-latn',
+        ],
+        {year: 'numeric'}
+    ).year;
+
+    return {
+        jalali: toAsciiDigits(jYear || ''),
+        qamari: toAsciiDigits(qYear || ''),
+        gregorian: String(date.getFullYear()),
+    };
+}
+
+function normalizeMonthKey(raw) {
+    return String(raw || '')
+        .trim()
+        .toLowerCase()
+        .replace(/ي/g, 'ی')
+        .replace(/ك/g, 'ک')
+        .replace(/[أإآ]/g, 'ا')
+        .replace(/ة/g, 'ه')
+        .replace(/[\u200C\u200E\u200F\u064B-\u065F]/g, ' ')
+        .replace(/\s+/g, ' ')
+        .trim();
+}
+
+function lookupMonth(rawMonth) {
+    const key = normalizeMonthKey(rawMonth);
+    if (JALALI_MONTHS[key])
+        return {calendar: 'jalali', month: JALALI_MONTHS[key]};
+    if (QAMARI_MONTHS[key])
+        return {calendar: 'qamari', month: QAMARI_MONTHS[key]};
+    if (GREGORIAN_MONTHS[key])
+        return {calendar: 'gregorian', month: GREGORIAN_MONTHS[key]};
+    return null;
+}
+
+function formatEventAdditionalDate(rawExtra, date, qamariOffset, persianDigits) {
+    const cleaned = toAsciiDigits(rawExtra)
+        .replace(/[,،]/g, ' ')
+        .replace(/\s+/g, ' ')
+        .trim();
+
+    if (!cleaned)
+        return null;
+
+    // Already YYYY/MM/DD or YYYY-MM-DD
+    let m = /^(\d{1,4})\s*[/-]\s*(\d{1,2})\s*[/-]\s*(\d{1,2})$/.exec(cleaned);
+    if (m) {
+        const ymd = `${m[1].padStart(4, '0')}/${m[2].padStart(2, '0')}/${m[3].padStart(2, '0')}`;
+        return {text: isolateLtr(localizeDigits(ymd, persianDigits)), isDate: true};
+    }
+
+    const fallbackYears = getCalendarYearsAscii(date, qamariOffset);
+    let monthInfo = null;
+    let dayNum = null;
+    let yearStr = null;
+
+    // DD MonthName [YYYY]
+    m = /^(\d{1,2})\s+([^\d]+?)(?:\s+(\d{1,4}))?(?:\s*(?:ه\.?ش\.?|ه\.?ق\.?|م\.?|میلادی|شمسی|قمری))?$/.exec(cleaned);
+    if (m) {
+        monthInfo = lookupMonth(m[2]);
+        if (monthInfo) {
+            dayNum = m[1];
+            yearStr = m[3] || fallbackYears[monthInfo.calendar];
+        }
+    }
+
+    // MonthName DD [YYYY]
+    if (!monthInfo) {
+        m = /^([^\d]+?)\s+(\d{1,2})(?:\s+(\d{1,4}))?(?:\s*(?:ه\.?ش\.?|ه\.?ق\.?|م\.?|میلادی|شمسی|قمری))?$/.exec(cleaned);
+        if (m) {
+            monthInfo = lookupMonth(m[1]);
+            if (monthInfo) {
+                dayNum = m[2];
+                yearStr = m[3] || fallbackYears[monthInfo.calendar];
+            }
+        }
+    }
+
+    // YYYY MonthName DD
+    if (!monthInfo) {
+        m = /^(\d{4})\s+([^\d]+?)\s+(\d{1,2})$/.exec(cleaned);
+        if (m) {
+            monthInfo = lookupMonth(m[2]);
+            if (monthInfo) {
+                yearStr = m[1];
+                dayNum = m[3];
+            }
+        }
+    }
+
+    if (monthInfo && dayNum && yearStr) {
+        const yyyy = String(yearStr).padStart(4, '0');
+        const mm = String(monthInfo.month).padStart(2, '0');
+        const dd = String(Number(dayNum)).padStart(2, '0');
+        return {
+            text: isolateLtr(localizeDigits(`${yyyy}/${mm}/${dd}`, persianDigits)),
+            isDate: true,
+        };
+    }
+
+    return {
+        text: localizeDigits(rawExtra.trim(), persianDigits),
+        isDate: false,
+    };
+}
+
 export function getCalendarStrings(date, qamariOffset = 0, persianDigits = true) {
     const numSuffix = persianDigits ? '' : '-nu-latn';
 
@@ -325,14 +551,26 @@ export function getCalendarStrings(date, qamariOffset = 0, persianDigits = true)
     };
 }
 
-export function formatEventText(ev, showExtra = true) {
-    const desc = (ev.description || '').trim();
-    if (!desc)
+export function formatEventText(ev, {
+    showExtra = true,
+    date = new Date(),
+    qamariOffset = 0,
+    persianDigits = true,
+} = {}) {
+    const rawDesc = (ev.description || '').trim();
+    if (!rawDesc)
         return '';
-    const extra = showExtra ? (ev.additional_description || '').trim() : '';
-    if (!extra)
+
+    const desc = localizeDigits(rawDesc, persianDigits);
+    const rawExtra = showExtra ? (ev.additional_description || '').trim() : '';
+    if (!rawExtra)
         return `• ${desc}`;
-    return `• ${desc} (${isolateLtr(extra)})`;
+
+    const parsed = formatEventAdditionalDate(rawExtra, date, qamariOffset, persianDigits);
+    if (!parsed)
+        return `• ${desc}`;
+
+    return `• ${desc} (${parsed.text})`;
 }
 
 export function fetchEventsForDate(session, date, cancellable, onDone) {

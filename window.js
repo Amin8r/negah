@@ -50,11 +50,10 @@ class NegahInteractiveWindow {
         this._cancellable = null;
         this._debounceTimeoutId = 0;
         this._currentDate = new Date();
-        // In-memory cache for dates visited outside the ±10-day disk window during this session
         this._memoryCache = new Map();
 
         this._state = {
-            status: 'idle', // 'idle' | 'waiting' | 'loading' | 'ok' | 'error'
+            status: 'idle',
             isHoliday: false,
             events: [],
             fromCache: false,
@@ -116,7 +115,6 @@ class NegahInteractiveWindow {
         });
         this.window.add_css_class('negah-win-root');
 
-        // Keyboard shortcuts: Escape closes, F5 refreshes, Arrows navigate days, Home jumps to today
         const keyController = new Gtk.EventControllerKey();
         keyController.connect('key-pressed', (_ctrl, keyval) => {
             if (keyval === Gdk.KEY_Escape) {
@@ -179,7 +177,6 @@ class NegahInteractiveWindow {
         });
         headerBar.pack_end(prefsBtn);
 
-        // Segmented RTL navigation bar: روز قبل (right) | امروز (center) | روز بعد (left)
         const navBox = new Gtk.Box({
             orientation: Gtk.Orientation.HORIZONTAL,
             homogeneous: true,
@@ -213,7 +210,6 @@ class NegahInteractiveWindow {
         navBox.append(todayBtn);
         navBox.append(nextBtn);
 
-        // Scrollable main content
         this._contentBox = new Gtk.Box({
             orientation: Gtk.Orientation.VERTICAL,
             spacing: 12,
@@ -230,7 +226,6 @@ class NegahInteractiveWindow {
             child: this._contentBox,
         });
 
-        // Collapsible debug log drawer
         const logContainer = new Gtk.Box({
             orientation: Gtk.Orientation.VERTICAL,
             spacing: 6,
@@ -415,7 +410,7 @@ class NegahInteractiveWindow {
                 background-color: ${colorToRgba(accent, 0.12)};
                 border: 1px solid ${colorToRgba(accent, 0.25)};
                 border-radius: ${Math.max(8, radius - 2)}px;
-                padding: 6px 16px;
+                padding: ${Math.round(bigDaySize * 0.2)}px 16px 8px 16px;
                 min-width: 84px;
             }
             .negah-win-big-day-box-holiday {
@@ -425,6 +420,7 @@ class NegahInteractiveWindow {
             .negah-win-big-day {
                 font-size: ${bigDaySize}px;
                 font-weight: 700;
+                line-height: 0.95;
                 color: ${accent};
             }
             .negah-win-big-day-holiday {
@@ -613,7 +609,6 @@ class NegahInteractiveWindow {
             });
         };
 
-        // Explicit refresh or initial window open fetches immediately; day-to-day browsing waits 1s
         if (forceRefresh || immediate) {
             startNetworkFetch();
             return;
@@ -648,10 +643,6 @@ class NegahInteractiveWindow {
         }
     }
 
-    /**
-     * In GTK4, xalign and justify are automatically mirrored when direction is RTL:
-     *   xalign: 0 + Gtk.Justification.LEFT  => flush RIGHT in RTL, flush LEFT in LTR.
-     */
     _makeLabel(text, cssClass, rtl = true, selectable = true) {
         const label = new Gtk.Label({
             label: rtl ? formatRtl(text) : text,
@@ -684,20 +675,18 @@ class NegahInteractiveWindow {
         const dates = getCalendarStrings(this._currentDate, qamariOffset, persianDigits);
         const isHoliday = showEvents && this._state.status === 'ok' && this._state.isHoliday;
 
-        // ── Hero Card (Weekday + 3-Calendar Grid + Big Shamsi Day Number) ──
+        // ── Hero Card ──────────────────────────────────────────────────────
         const heroCard = new Gtk.Box({
             orientation: Gtk.Orientation.VERTICAL,
             spacing: 12,
             css_classes: ['negah-win-card'],
         });
 
-        // Header row: Weekday on right, Holiday pill on left
         const heroHeader = new Gtk.Box({
             orientation: Gtk.Orientation.HORIZONTAL,
             spacing: 8,
         });
-        const weekdayLabel = this._makeLabel(dates.weekday, 'negah-win-weekday', true, true);
-        heroHeader.append(weekdayLabel);
+        heroHeader.append(this._makeLabel(dates.weekday, 'negah-win-weekday', true, true));
 
         if (isHoliday && showHolidayBadge) {
             const holidayPill = new Gtk.Label({
@@ -709,7 +698,6 @@ class NegahInteractiveWindow {
         }
         heroCard.append(heroHeader);
 
-        // Split row (RTL): dates grid on RIGHT, big Shamsi day badge on LEFT
         const heroBody = new Gtk.Box({
             orientation: Gtk.Orientation.HORIZONTAL,
             spacing: 16,
@@ -749,7 +737,6 @@ class NegahInteractiveWindow {
         }
 
         calendarRows.forEach((item, idx) => {
-            // Column 0 (rightmost in RTL): numeric date
             const numLabel = new Gtk.Label({
                 label: isolateLtr(item.num),
                 selectable: true,
@@ -759,7 +746,6 @@ class NegahInteractiveWindow {
             });
             numLabel.set_direction(Gtk.TextDirection.RTL);
 
-            // Column 1 (middle): month name
             const monthLabel = new Gtk.Label({
                 label: formatRtl(item.month),
                 selectable: true,
@@ -770,7 +756,6 @@ class NegahInteractiveWindow {
             });
             monthLabel.set_direction(Gtk.TextDirection.RTL);
 
-            // Column 2 (left of month): subtle copy button
             const copyBtn = new Gtk.Button({
                 icon_name: 'edit-copy-symbolic',
                 tooltip_text: `کپی تاریخ ${item.label}`,
@@ -789,7 +774,6 @@ class NegahInteractiveWindow {
         if (calendarRows.length > 0)
             heroBody.append(datesGrid);
 
-        // Big Shamsi day number on the left (matching Segah's signature design)
         if (showJalali) {
             const bigDayBox = new Gtk.Box({
                 orientation: Gtk.Orientation.VERTICAL,
@@ -911,7 +895,12 @@ class NegahInteractiveWindow {
                         spacing: 7,
                     });
                     for (const ev of this._state.events) {
-                        const text = formatEventText(ev, showExtra);
+                        const text = formatEventText(ev, {
+                            showExtra,
+                            date: this._currentDate,
+                            qamariOffset,
+                            persianDigits,
+                        });
                         if (!text)
                             continue;
 

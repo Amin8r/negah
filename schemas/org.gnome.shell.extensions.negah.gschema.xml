@@ -93,9 +93,9 @@
       <summary>Show extra event notes in parentheses</summary>
     </key>
     <key name="hover-delay" type="i">
-      <default>160</default>
-      <range min="0" max="1000"/>
-      <summary>Hover delay before showing popup (ms)</summary>
+      <default>2000</default>
+      <range min="0" max="10000"/>
+      <summary>Hover tolerance before showing popup (ms)</summary>
     </key>
     <key name="animation-duration" type="i">
       <default>140</default>
